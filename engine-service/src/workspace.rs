@@ -16,6 +16,8 @@ pub struct CreatorProfile {
     pub tiktok_handle: String,
     #[serde(default)]
     pub subtitle_style: Option<engine_core::SubtitleStyle>,
+    #[serde(default)]
+    pub producer_settings: Option<crate::producer_profile::ProducerSettings>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -39,6 +41,7 @@ impl Default for Workspace {
                 instagram_handle: String::new(),
                 tiktok_handle: String::new(),
                 subtitle_style: None,
+                producer_settings: None,
             }],
             active_profile_id: "personal".into(),
             project_assignments: HashMap::new(),
@@ -74,6 +77,9 @@ pub fn save(root: &Path, workspace: Workspace) -> Result<Workspace, String> {
         return Err("Profile IDs must be unique and active profile must exist".into());
     }
     for profile in &workspace.profiles {
+        if let Some(settings) = &profile.producer_settings {
+            settings.validate()?;
+        }
         if let Some(style) = &profile.subtitle_style {
             style.validate().map_err(|error| error.to_string())?;
         }
