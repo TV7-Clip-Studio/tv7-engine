@@ -112,7 +112,27 @@ pub async fn import(
     match tokio::fs::hard_link(&partial.0, root.join(format!("{hash}.mp4"))).await {
         Ok(()) => (),
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            media_path(&state, &hash)?;
+            use tokio::io::AsyncReadExt;
+            let path = media_path(&state, &hash)?;
+            let mut stored = tokio::fs::File::open(path).await.map_err(io_error)?;
+            let mut digest = Sha256::new();
+            let mut buffer = vec![0; 65536];
+            let mut seen = 0;
+            while seen <= size {
+                let n = stored.read(&mut buffer).await.map_err(io_error)?;
+                if n == 0 {
+                    break;
+                }
+                digest.update(&buffer[..n]);
+                seen += n as u64;
+            }
+            if seen != size || format!("{:x}", digest.finalize()) != hash {
+                return Err(ApiError::new(
+                    StatusCode::CONFLICT,
+                    "CHECKSUM_MISMATCH",
+                    "Stored media failed integrity verification",
+                ));
+            }
         }
         Err(error) => return Err(io_error(error)),
     }
@@ -163,9 +183,12 @@ pub async fn thumbnail(
         .await
         .map_err(io_error)?
         .map_err(ApiError::from)?;
-        tokio::fs::rename(&temporary.0, &target)
-            .await
-            .map_err(io_error)?;
+        match tokio::fs::hard_link(&temporary.0, &target).await {
+            Ok(()) => (),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists && target.is_file() => {
+            }
+            Err(error) => return Err(io_error(error)),
+        }
     }
     let bytes = tokio::fs::read(target).await.map_err(io_error)?;
     Ok((

@@ -39,7 +39,7 @@ impl ProducerSettings {
         let p = &self.release_policy;
         let c = &self.creative_defaults;
         if self.schema_version != 1
-            || self.producer_namespace.is_empty()
+            || self.producer_namespace.trim().is_empty()
             || self.producer_namespace.len() > 80
             || self.display_name.trim().is_empty()
             || self.display_name.chars().count() > 120
@@ -66,6 +66,11 @@ impl ProducerSettings {
                 || !d.account_ref.starts_with(&format!("{}:", d.platform))
         }) || p.slots.iter().any(|s| {
             s.len() != 5
+                || !s.is_ascii()
+                || !s
+                    .bytes()
+                    .enumerate()
+                    .all(|(i, b)| i == 2 || b.is_ascii_digit())
                 || s.as_bytes()[2] != b':'
                 || s[..2].parse::<u8>().map_or(true, |h| h > 23)
                 || s[3..].parse::<u8>().map_or(true, |m| m > 59)
@@ -85,6 +90,12 @@ mod tests {
         let settings: ProducerSettings = serde_json::from_value(example.clone()).unwrap();
         assert!(settings.validate().is_ok());
         let mut invalid = settings.clone();
+        invalid.producer_namespace = " ".into();
+        assert!(invalid.validate().is_err());
+        invalid = settings.clone();
+        invalid.release_policy.slots[0] = "é:00".into();
+        assert!(invalid.validate().is_err());
+        invalid = settings.clone();
         invalid.release_policy.requires_explicit_approval = false;
         assert!(invalid.validate().is_err());
         invalid = settings.clone();

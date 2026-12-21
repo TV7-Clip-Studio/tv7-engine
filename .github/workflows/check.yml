@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: TV7-Clip-Studio/tv7-core
-          ref: db56983f46e5162955c9ab217983967a3f3584cc
+          ref: fdcf449b3cad1738f52fddfb40a6b8a939b340a5
           path: tv7-core
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg libssl-dev pkg-config
       - run: cargo fmt --all -- --check && cargo test --locked --workspace --all-targets
