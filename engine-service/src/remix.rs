@@ -5,6 +5,20 @@ use serde::{Deserialize, Serialize};
 pub struct RemixSettings {
     pub treatment: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub personality: Option<String>,
+    #[serde(
+        rename = "personalityIntensity",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub personality_intensity: Option<u8>,
+    #[serde(
+        rename = "lockedCueIds",
+        default,
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub locked_cue_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<crate::remix_plan::RemixPlan>,
     #[serde(rename = "artPack", default = "default_art_pack")]
     pub art_pack: String,
@@ -47,6 +61,16 @@ fn default_breathing_room() -> u8 {
 impl RemixSettings {
     pub fn valid(&self) -> bool {
         self.plan.as_ref().is_none_or(|p| p.valid(180.0))
+            && self
+                .personality
+                .as_deref()
+                .is_none_or(|value| matches!(value, "deadpan" | "arcade" | "chronicler"))
+            && self.personality_intensity.is_none_or(|value| value <= 100)
+            && self.locked_cue_ids.len() <= 16
+            && self
+                .locked_cue_ids
+                .iter()
+                .all(|id| !id.is_empty() && id.len() <= 64)
             && matches!(self.treatment.as_str(), "comedy" | "editorial" | "retro")
             && self.palette.as_ref().is_none_or(|p| {
                 matches!(p.as_str(), "yellow" | "cyan" | "pink" | "lime" | "orange")
@@ -94,6 +118,15 @@ mod tests {
         expected["stickerSize"] = serde_json::json!(50);
         expected["stickerDensity"] = serde_json::json!("sparse");
         assert_eq!(serde_json::to_value(&settings).unwrap(), expected);
+        expected["personality"] = serde_json::json!("arcade");
+        expected["personalityIntensity"] = serde_json::json!(70);
+        expected["lockedCueIds"] = serde_json::json!(["reward"]);
+        settings = serde_json::from_value(expected.clone()).unwrap();
+        assert!(settings.valid());
+        assert_eq!(serde_json::to_value(&settings).unwrap(), expected);
+        settings.personality_intensity = Some(101);
+        assert!(!settings.valid());
+        settings.personality_intensity = Some(70);
         settings.palette = Some("purple".into());
         assert!(!settings.valid());
         settings.palette = Some("pink".into());
