@@ -37,6 +37,8 @@ use tracing_subscriber::EnvFilter;
 use uuid::Uuid;
 
 mod library;
+mod producer_profile;
+mod project_assets;
 mod remix;
 mod remix_assets;
 mod remix_plan;
@@ -1567,6 +1569,17 @@ fn build_router_with_auth(state: AppState, api_token: Option<String>) -> Router 
         )
         .route("/v1/ai/post-copy", post(generate_post_copy))
         .route("/v1/ai/remix-plan", post(generate_remix_plan))
+        .route(
+            "/v1/project-assets/:hash",
+            get(project_assets::preview)
+                .post(project_assets::import)
+                .layer(DefaultBodyLimit::max(513 * 1024 * 1024)),
+        )
+        .route("/v1/project-assets/:hash/info", get(project_assets::info))
+        .route(
+            "/v1/project-assets/:hash/thumbnail",
+            get(project_assets::thumbnail),
+        )
         .route(
             "/v1/remix/assets",
             get(list_remix_assets)
